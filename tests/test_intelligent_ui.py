@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import datetime, timezone
 import base64
 from uuid import uuid4
 
@@ -9,6 +10,7 @@ from app.hospitality import HospitalityStore
 import app.main as main_module
 from app.intelligent_ui import GuestExperienceSettings, make_response, validate_guest_experience_settings
 from app.operations import OperationsStore
+from app.restaurant_hours import restaurant_open_now
 
 
 def _enable_property_ui(property_id: str = "test-property") -> None:
@@ -423,6 +425,15 @@ def test_intelligent_chat_wraps_legacy_chat_and_only_adds_current_property_resta
 ):
     _enable_property_ui()
     monkeypatch.setattr(main_module, "settings", replace(main_module.settings, intelligent_guest_ui_global_enabled=True))
+    record = main_module.properties.get("test-property")
+    record.timezone = "Asia/Manila"
+    main_module.properties.upsert(record)
+    monkeypatch.setattr(
+        main_module, "restaurant_open_now",
+        lambda restaurant, zone: restaurant_open_now(
+            restaurant, zone, now=datetime(2026, 11, 30, 9, 30, tzinfo=timezone.utc)
+        ),
+    )
     main_module.hospitality.create_restaurant(
         "test-property",
         {
@@ -430,7 +441,7 @@ def test_intelligent_chat_wraps_legacy_chat_and_only_adds_current_property_resta
             "cuisine": "Local cuisine",
             "meal_periods": ["dinner"],
             "location": "Lobby level",
-            "opening_hours": {"display": "5:00 PM–10:00 PM"},
+            "opening_hours": {"display": "5:00 PM–10:00 PM", "monday": "17:00-22:00"},
             "description": "Dining inside this hotel.",
             "images": ["/uploads/property-dining-room.webp"],
             "reservation_available": True,
@@ -458,6 +469,7 @@ def test_intelligent_chat_wraps_legacy_chat_and_only_adds_current_property_resta
     assert [item["title"] for item in collection["cards"]] == ["Property Dining Room"]
     assert "external_reservation_url" not in str(collection)
     restaurant = collection["cards"][0]
+    assert restaurant["open_now"] is True
     assert restaurant["source_ids"] == [
         f"guest:test-property:restaurant:{restaurant['resource_id']}"
     ]
