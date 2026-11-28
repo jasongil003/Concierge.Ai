@@ -69,6 +69,7 @@ from .guest_entry import (
     verify_wayfinding_start_signature,
 )
 from .guest_context import build_guest_context
+from .restaurant_hours import restaurant_open_now
 from .stay_context import StayContextEngine
 from .assistant_decisions import AssistantDecisionEngine
 from .guest_actions import GuestActionRegistry
@@ -9259,7 +9260,7 @@ async def _compose_intelligent_guest_response(
                 "opening_hours": hours[:160],
                 "menu_available": str(restaurant.get("restaurant_id") or "") in published_restaurant_ids,
                 "reservation_url": reservation_url[:1000],
-                "open_now": _restaurant_open_now(restaurant),
+                "open_now": restaurant_open_now(restaurant, property_record.timezone),
                 "source_ids": [
                     guest_source_id(session.property_id, "restaurant", str(restaurant.get("restaurant_id") or "unknown")),
                     *[
@@ -10168,15 +10169,6 @@ def _restaurant_guest_status_detail(restaurant: dict[str, Any]) -> str:
         "private_event": "Unavailable during a private event",
     }
     return labels.get(status, "")
-
-
-def _restaurant_open_now(restaurant: dict[str, Any]) -> bool | None:
-    status = str(restaurant.get("live_status") or restaurant.get("status") or "").casefold().replace(" ", "_")
-    if status == "open":
-        return True
-    if status in {"closed", "temporarily_closed", "full", "maintenance", "private_event", "disabled", "archived"}:
-        return False
-    return None
 
 
 def _guest_relevant_facilities(facilities: list[dict[str, Any]], message: str) -> list[dict[str, Any]]:

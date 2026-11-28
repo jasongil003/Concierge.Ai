@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+https://concierge-staging.test:8443 {
+	bind 127.0.0.1
+	tls internal
+
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Forwarded-For 127.0.0.1
+		header_up X-Forwarded-Proto https
+	}
+}
